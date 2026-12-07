@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>聊天室 · {{ nickname }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="chat-page">
+  <header class="topbar">
+    <div class="brand">内部聊天室</div>
+    <div class="topbar-right">
+      <span class="me">当前用户：<strong>{{ nickname }}</strong></span>
+      <span class="online-badge">在线 <span id="online-count">0</span> 人</span>
+      <form method="post" action="{{ url_for('logout') }}" class="inline-form">
+        <button type="submit" class="btn btn-ghost">退出</button>
+      </form>
+    </div>
+  </header>
+
+  <div id="degraded-banner" class="banner{{ '' if degraded else ' hidden' }}">
+    持久层（MySQL）暂时不可用，消息先保存在 Redis，恢复后会自动归档。
+  </div>
+
+  <main class="chat-layout">
+    <section class="chat-main">
+      <div class="chat-toolbar">
+        <span>最近消息（内存中最多保留 200 条）</span>
+        <button id="open-history" class="btn btn-small" type="button">查看历史消息</button>
+      </div>
+      <div id="messages" class="messages" aria-live="polite"></div>
+
+      <form id="send-form" class="composer" autocomplete="off">
+        <input id="message-input" type="text" maxlength="{{ message_max }}"
+               placeholder="输入消息，回车发送（最多 {{ message_max }} 字）" required>
+        <span id="char-count" class="char-count">0/{{ message_max }}</span>
+        <button type="submit" class="btn">发送</button>
+      </form>
+      <div id="send-tip" class="send-tip"></div>
+    </section>
+
+    <aside class="sidebar">
+      <h2>在线用户</h2>
+      <ul id="online-list" class="online-list"></ul>
+      <p class="sidebar-note">10 分钟无活动会自动离线</p>
+    </aside>
+  </main>
+
+  <div id="history-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>历史消息</h2>
+        <button id="close-history" class="btn btn-ghost" type="button">关闭</button>
+      </div>
+      <p class="modal-note">历史消息从 MySQL 按主键游标分页读取，每页 {{ page_size }} 条。</p>
+      <div id="history-list" class="history-list"></div>
+      <div class="modal-foot">
+        <button id="load-more-history" class="btn btn-small" type="button">加载更早的消息</button>
+        <span id="history-tip" class="history-tip"></span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.CHAT_CONFIG = {
+      nickname: {{ nickname|tojson }},
+      messageMax: {{ message_max }},
+      pageSize: {{ page_size }}
+    };
+  </script>
+  <script src="{{ url_for('static', filename='chat.js') }}"></script>
+</body>
+</html>
