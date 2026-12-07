@@ -32,6 +32,14 @@ def _env_int(name, default):
         return default
 
 
+def _env_bool(name, default=False):
+    """只把 1/true/yes/on 视为真，其余一律按默认值处理。"""
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in ("1", "true", "yes", "on")
+
+
 # ---------------- MySQL（权威持久层） ----------------
 MYSQL_CONFIG = {
     "host": os.environ.get("MYSQL_HOST", "127.0.0.1"),
@@ -62,3 +70,11 @@ NICK_MAX = 32              # 昵称 1~32 个字符
 ARCHIVE_BATCH = 100        # 归档 Worker 每批最多取 100 条
 ARCHIVE_INTERVAL = 0.5     # 归档轮询间隔（秒）
 COOKIE_NAME = "chat_token"
+
+# ---------------- 部署与安全参数 ----------------
+# 只有部署在可信反向代理（Nginx 等）后面时才开启，否则客户端可伪造 X-Forwarded-For
+TRUST_PROXY_HEADERS = _env_bool("TRUST_PROXY_HEADERS", False)
+# 请求体上限，防止超大 JSON 占用内存；500 字消息远小于该值
+MAX_CONTENT_LENGTH = _env_int("MAX_CONTENT_LENGTH", 16 * 1024)
+# 通过 HTTPS 访问时置为 true，Cookie 只走加密连接
+COOKIE_SECURE = _env_bool("COOKIE_SECURE", False)

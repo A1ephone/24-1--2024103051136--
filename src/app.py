@@ -7,23 +7,29 @@ import logging
 import redis
 from flask import Flask, jsonify, make_response, redirect, render_template, request
 
+from src import __version__, cache
 from src.services import persistence
 from src.config import (
     COOKIE_NAME,
+    COOKIE_SECURE,
     FIRST_SCREEN,
+    MAX_CONTENT_LENGTH,
     MESSAGE_MAX,
     NICK_MAX,
     PAGE_SIZE,
     SECRET_KEY,
     SESSION_TTL,
+    TRUST_PROXY_HEADERS,
 )
 from src.services import realtime
 
 
 def _client_ip():
-    forwarded = request.headers.get("X-Forwarded-For", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    # 只有明确部署在可信代理后面才采信转发头，避免客户端伪造审计 IP
+    if TRUST_PROXY_HEADERS:
+        forwarded = request.headers.get("X-Forwarded-For", "")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
     return request.remote_addr or "-"
 
 
@@ -40,6 +46,20 @@ def _json_error(message, status=400, **extra):
 def create_app():
     app = Flask(__name__, template_folder="../templates", static_folder="../static")
     app.secret_key = SECRET_KEY
+    app.config["MAX_CONTENT_LENGTH"] = MAX_CONTENT_LENGTH
+
+    @app.after_request
+    def _security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        return response
+
+    @app.errorhandler(413)
+    def _payload_too_large(_error):
+        if request.path.startswith("/api/"):
+            return _json_error("请求体过大", 413)
+        return "请求体过大", 413
 
     @app.get("/")
     def index():
@@ -69,7 +89,8 @@ def create_app():
 
         response = make_response(redirect("/chat"))
         response.set_cookie(
-            COOKIE_NAME, result, max_age=SESSION_TTL, httponly=True, samesite="Lax"
+            COOKIE_NAME, result, max_age=SESSION_TTL, httponly=True,
+            samesite="Lax", secure=COOKIE_SECURE,
         )
         return response
 
@@ -175,5 +196,22 @@ def create_app():
         if not nickname:
             return _json_error("未登录", 401)
         return jsonify({"ok": True, "nickname": nickname})
+
+    @app.get("/healthz")
+    def healthz():
+        """部署探活：任一依赖不可用即返回 503，方便外部监控。"""
+        redis_ok = True
+        try:
+            cache.r.ping()
+        except redis.RedisError:
+            redis_ok = False
+        mysql_ok = persistence.healthcheck()
+        ok = redis_ok and mysql_ok
+        return jsonify({
+            "ok": ok,
+            "version": __version__,
+            "redis": redis_ok,
+            "mysql": mysql_ok,
+        }), 200 if ok else 503
 
     return app

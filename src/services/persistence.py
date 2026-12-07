@@ -28,6 +28,24 @@ def db_is_down():
     return time.time() < _down_until
 
 
+def healthcheck():
+    """健康检查：执行 SELECT 1，返回数据库是否可用。"""
+    conn = None
+    try:
+        conn = connect()
+        with conn.cursor() as cur:
+            cur.execute("SELECT 1")
+            cur.fetchone()
+        _mark_ok()
+        return True
+    except pymysql.MySQLError:
+        _mark_down()
+        return False
+    finally:
+        if conn is not None:
+            conn.close()
+
+
 def _fmt_time(value):
     if isinstance(value, datetime):
         return value.strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
