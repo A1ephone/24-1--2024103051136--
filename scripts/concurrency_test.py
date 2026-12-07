@@ -55,31 +55,48 @@ def login(nickname):
 
 
 def test_concurrent_login():
-    statuses = []
-    barrier = threading.Barrier(10)
+    """10 轮，每轮 10 个线程同时登录同一个昵称。"""
+    total_statuses = []
+    rounds = []
+    for round_no in range(1, 11):
+        nickname = "并发测试昵称%d" % round_no
+        cleanup(nickname)
+        statuses = []
+        barrier = threading.Barrier(10)
 
-    def worker():
-        barrier.wait()
-        resp = requests.post(
-            BASE + "/login",
-            data={"nickname": NICK_CONCURRENT},
-            allow_redirects=False,
-            timeout=10,
-        )
-        statuses.append(resp.status_code)
+        def worker():
+            barrier.wait()
+            resp = requests.post(
+                BASE + "/login",
+                data={"nickname": nickname},
+                allow_redirects=False,
+                timeout=10,
+            )
+            statuses.append(resp.status_code)
 
-    threads = [threading.Thread(target=worker) for _ in range(10)]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
+        threads = [threading.Thread(target=worker) for _ in range(10)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        total_statuses.extend(statuses)
+        rounds.append({
+            "轮次": round_no,
+            "成功次数(302)": statuses.count(302),
+            "被拒次数(409)": statuses.count(409),
+            "账号表行数": persistence.count_accounts(nickname),
+        })
+        cleanup(nickname)
 
     return {
-        "并发次数": len(statuses),
-        "成功次数(302)": statuses.count(302),
-        "被拒次数(409)": statuses.count(409),
-        "其他状态码": sorted(set(s for s in statuses if s not in (302, 409))),
-        "账号表行数": persistence.count_accounts(NICK_CONCURRENT),
+        "轮数": 10,
+        "每轮并发数": 10,
+        "总请求数": len(total_statuses),
+        "总成功次数(302)": total_statuses.count(302),
+        "总被拒次数(409)": total_statuses.count(409),
+        "每轮账号表行数是否都为1": all(r["账号表行数"] == 1 for r in rounds),
+        "每轮结果": rounds,
     }
 
 
