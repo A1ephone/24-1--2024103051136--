@@ -1,0 +1,60 @@
+===== MySQL 故障演练 2026-12-07 10:03:47 =====
+--- 1. 停止 MariaDB ---
+mariadb-admin: connect to server at 'localhost' failed
+error: 'Can't connect to local server through socket '/run/mysqld/mysqld.sock' (2)'
+Check that mariadbd is running and that the socket: '/run/mysqld/mysqld.sock' exists!
+--- 2. 数据库停机时登录新用户 ---
+login_status=302
+--- 3. 读消息（应显示降级） ---
+degraded= True online= 2
+--- 4. 发送消息（应成功，仅写 Redis） ---
+ok= True degraded= True idem= a83b812cf882e260f92186c68a1aa7ad
+--- 5. 历史消息（应 503） ---
+history_status=503
+{"degraded":true,"error":"\u5386\u53f2\u6d88\u606f\u6682\u65f6\u4e0d\u53ef\u7528\uff08MySQL \u8fde\u63a5\u5931\u8d25\uff09","ok":false}
+
+--- 6. 重启 MariaDB ---
+v
+11.8.9-MariaDB-0+deb13u1 from Debian
+--- 7. 检查降级期间的账号是否补写 ---
+nickname	created_at
+降级测试用户	2026-12-07 10:03:58.556
+--- 8. 检查降级期间的消息是否补归档 ---
+第 1 次查询：已归档 (count=1)
+--- 9. 队列与待补写集合 ---
+0
+0
+
+===== Redis 清空与恢复演练 2026-12-07 10:04:11 =====
+--- 1. 清空 Redis ---
+OK
+hot_len=0 nicknames=0
+--- 2. 原令牌失效，需要重新登录 ---
+old_token_chat=302
+--- 3. 重新登录后读首屏（应回源 MySQL） ---
+login=302
+首屏条数= 20 degraded= False
+回填后 hot_len=200
+--- 4. 执行重建脚本 ---
+{
+  "MySQL账号数": 5,
+  "Redis昵称集合数": 5,
+  "昵称差异数": 0,
+  "MySQL最近消息数": 200,
+  "Redis热窗口长度": 200,
+  "热消息差异数": 0,
+  "在线/令牌": "属于易失状态，不重建，用户重新登录即可"
+}
+--- 5. 重建后对账 ---
+{
+  "账号表行数": 5,
+  "Redis昵称集合数": 5,
+  "昵称差异": [],
+  "MySQL消息总数": 1013,
+  "Redis热窗口长度": 200,
+  "热窗口上限": 200,
+  "热消息差异数": 0,
+  "待归档队列长度": 0,
+  "在线人数": 1
+}
+consistency_exit=0
