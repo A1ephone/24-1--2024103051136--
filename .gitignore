@@ -20,4 +20,14 @@ env/
 # 运行产物与导出数据
 docs/test-results/*.tmp
 *.sql.gz
+*.zip
 dumps/
+exports/
+data/
+
+# 系统与编辑器
+.DS_Store
+.idea/
+.vscode/
+.pytest_cache/
+.mypy_cache/

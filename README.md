@@ -7,7 +7,7 @@
 - Web：Python 3.8+、Flask、Jinja2、原生 JavaScript
 - 架构：分层单体 + 旁路缓存（Cache-Aside）+ 热冷分层存储
 
-> 提交前请把仓库/目录名改成指导书要求的 `班级-完整学号-姓名-chatroom`，并填写报告封面。
+> 交付前请把 GitHub 仓库名（建议本地目录名也一起改）改成指导书要求的 `班级-完整学号-姓名-chatroom`，例如 `24大数据1班-2024xxxxxx-张三-chatroom`，并填写报告封面。完整推送步骤见 [docs/推送到GitHub操作说明.md](docs/推送到GitHub操作说明.md)。
 
 ## 1. 项目简介
 
@@ -21,6 +21,15 @@
 - 完整说明（六条数据流向、表与 key 清单、一致性策略、故障处理）：[docs/架构与数据架构说明.md](docs/架构与数据架构说明.md)
 - 运行效果截图：[docs/screenshots](docs/screenshots)
 - 测试原始结果：[docs/test-results](docs/test-results)
+
+数据架构速览（细节见上述文档）：
+
+| 存储 | 内容 | 作用 |
+| --- | --- | --- |
+| MySQL（冷区） | `account`、`message`、`audit_log` 三张表 | 权威持久化、昵称唯一性最终裁决、历史消息分页 |
+| Redis（热区） | `chat:hot`、`chat:online`、`chat:active`、`chat:token:*`、`chat:flood:*`、`chat:archive:queue`、`chat:nicknames` | 最近 200 条消息、在线状态、会话令牌、限流与待归档队列 |
+
+读路径为 Cache-Aside（先读 Redis，未命中回源 MySQL 且只回填最近 200 条）；写路径为 Write-Behind（先写 Redis 热窗口与归档队列，归档线程每 0.5 秒批量落库）。
 
 目录结构：
 
@@ -59,6 +68,7 @@
     ├── 架构与数据架构说明.md
     ├── 实训报告-项目一-Redis聊天室.docx
     ├── Trae过程证据说明.md
+    ├── 推送到GitHub操作说明.md
     ├── screenshots/
     └── test-results/
 ```
@@ -116,14 +126,17 @@ python scripts/screenshot_demo.py    # 生成 docs/screenshots 下的截图
 1. **打开工程**：在 Trae 中打开本目录，用内置终端创建虚拟环境并安装依赖。
 2. **编码**：所有源文件在 Trae 编辑器中完成；使用 AI 对话分析报错、生成注释和 Commit Message 后自行修订，保证每一行代码都能在答辩时讲清楚。
 3. **运行调试**：在 Trae 内置终端启动 MySQL、Redis 和 `python run.py`；把报错贴给 AI 分析的过程截图留痕。
-4. **版本管理**：用 Trae 的源代码管理面板暂存、提交、推送。建议提交历史：
-   - `feat: 搭建 Flask 分层结构与配置`
-   - `feat: 实现昵称登录与会话令牌`
-   - `feat: 实现热消息窗口与刷屏限流`
-   - `feat: 实现消息归档与历史分页`
-   - `feat: 实现在线用户与超时清理`
-   - `fix: 修正 .env 加载路径并补充降级处理`
-   - `docs: 补充架构说明、测试结果与实训报告`
+4. **版本管理**：用 Trae 的源代码管理面板暂存、提交、推送。本仓库实际提交历史（`git log --oneline`）为 10 次，全部使用 `feat:` / `refactor:` / `docs:` 前缀：
+   - `feat: 搭建项目结构、配置与 Redis/MySQL 客户端`
+   - `feat: 实现 Flask 视图层与登录页面`
+   - `feat: 实现热消息窗口、刷屏限流与会话令牌`
+   - `feat: 实现消息归档、历史分页与建库建表脚本`
+   - `feat: 添加数据库初始化、Redis 重建与对账脚本`
+   - `feat: 添加并发、性能、演示数据与截图脚本`
+   - `docs: 补充架构说明、运行截图与测试结果`
+   - `refactor: 并发登录测试扩展为 10 轮并更新结果与截图`
+   - `docs: 添加六部分实训报告（含真实测试数据与截图）`
+   - `docs: 补充 GitHub 交付与推送操作说明`
 5. **GitHub**：新建公开仓库，HTTPS 推送使用个人访问令牌（PAT），令牌不要写入仓库；`.env.example` 只保留占位符。
 
 ## 5. 验收对照表
@@ -153,12 +166,26 @@ python scripts/screenshot_demo.py    # 生成 docs/screenshots 下的截图
 
 | 编号 | 要求 | 状态 |
 | --- | --- | --- |
-| D1 | GitHub 仓库、README、.gitignore、≥6 次有效提交 | 本地仓库已按 7 次提交整理；推送到自己的 GitHub 即可 |
+| D1 | GitHub 仓库、README、.gitignore、≥6 次有效提交 | 本地仓库已整理为 10 次规范提交（feat/refactor/docs 前缀）；推送到自己的 GitHub 即可 |
 | D2 | 建库建表脚本，放 sql 目录可直接执行 | `sql/schema.sql`、`sql/create_user.sql` |
 | D3 | 架构图、六条数据流向、表与 key 清单、一致性策略 | `docs/架构图.png`、`docs/架构与数据架构说明.md` |
 | D4 | Trae 过程证据：编辑/终端、源代码管理、仓库页、AI 对话 | 见 `docs/Trae过程证据说明.md`（需本人补自己的 Trae 截图） |
 
-## 6. 已知边界
+## 6. GitHub 交付
+
+仓库名必须为 `班级-完整学号-姓名-chatroom`（例：`24大数据1班-2024xxxxxx-张三-chatroom`），可见性选择 **Public**。本地目录名不影响推送，但建议一起改；在项目上一级目录执行：
+
+```bash
+mv 项目一-Redis聊天室-chatroom 24大数据1班-2024xxxxxx-张三-chatroom
+```
+
+改名后在 Trae 中重新打开该目录，`.git` 与提交历史不受影响。
+
+推送步骤（新建公开仓库、HTTPS remote、Fine-grained PAT 创建、push 时用 PAT 当密码、403/认证失败排查、验收截图清单）见 [docs/推送到GitHub操作说明.md](docs/推送到GitHub操作说明.md)。
+
+验收需提交：**GitHub 仓库链接**、**最后一次推送后的提交列表截图**、**GitHub 仓库中 `src/`、`sql/`、`docs/` 等目录与本地源码目录一致的截图**。
+
+## 7. 已知边界
 
 - 使用 Flask 开发服务器，适合课程演示和 50 人以内；生产环境应换 WSGI 服务器。
 - MySQL 连接按请求创建，未做连接池；50 人规模足够。Redis 使用连接池。
