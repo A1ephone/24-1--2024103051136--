@@ -121,12 +121,27 @@ python scripts/screenshot_demo.py    # 生成 docs/screenshots 下的截图
 
 测试结果会写入 `docs/test-results/*.json`，报告中的数字均来自这些实际输出。
 
+### 3.5 健康检查
+
+```bash
+curl http://127.0.0.1:5000/healthz
+# {"ok":true,"version":"1.2.0","redis":true,"mysql":true}
+```
+
+Redis 或 MySQL 任一不可用时返回 503，可用于部署探活。
+
+单元测试（不依赖真实 MySQL/Redis 连接）：
+
+```bash
+python -m unittest discover -s tests -v
+```
+
 ## 4. Trae 使用说明
 
 1. **打开工程**：在 Trae 中打开本目录，用内置终端创建虚拟环境并安装依赖。
 2. **编码**：所有源文件在 Trae 编辑器中完成；使用 AI 对话分析报错、生成注释和 Commit Message 后自行修订，保证每一行代码都能在答辩时讲清楚。
 3. **运行调试**：在 Trae 内置终端启动 MySQL、Redis 和 `python run.py`；把报错贴给 AI 分析的过程截图留痕。
-4. **版本管理**：用 Trae 的源代码管理面板暂存、提交、推送。本仓库实际提交历史（`git log --oneline`）为 10 次，全部使用 `feat:` / `refactor:` / `docs:` 前缀：
+4. **版本管理**：用 Trae 的源代码管理面板暂存、提交、推送。本仓库实际提交历史（`git log --oneline`）为 12 次，全部使用 `feat:` / `refactor:` / `docs:` 前缀：
    - `feat: 搭建项目结构、配置与 Redis/MySQL 客户端`
    - `feat: 实现 Flask 视图层与登录页面`
    - `feat: 实现热消息窗口、刷屏限流与会话令牌`
@@ -137,6 +152,8 @@ python scripts/screenshot_demo.py    # 生成 docs/screenshots 下的截图
    - `refactor: 并发登录测试扩展为 10 轮并更新结果与截图`
    - `docs: 添加六部分实训报告（含真实测试数据与截图）`
    - `docs: 补充 GitHub 交付与推送操作说明`
+   - `feat: v1.1 增强安全与健壮性（代理信任、请求体上限、健康检查）`
+   - `docs: v1.2 补充单元测试与版本迭代记录`
 5. **GitHub**：新建公开仓库，HTTPS 推送使用个人访问令牌（PAT），令牌不要写入仓库；`.env.example` 只保留占位符。
 
 ## 5. 验收对照表
@@ -166,7 +183,7 @@ python scripts/screenshot_demo.py    # 生成 docs/screenshots 下的截图
 
 | 编号 | 要求 | 状态 |
 | --- | --- | --- |
-| D1 | GitHub 仓库、README、.gitignore、≥6 次有效提交 | 本地仓库已整理为 10 次规范提交（feat/refactor/docs 前缀）；推送到自己的 GitHub 即可 |
+| D1 | GitHub 仓库、README、.gitignore、≥6 次有效提交 | 本地仓库已整理为 12 次规范提交（feat/refactor/docs 前缀）；已推送到 GitHub |
 | D2 | 建库建表脚本，放 sql 目录可直接执行 | `sql/schema.sql`、`sql/create_user.sql` |
 | D3 | 架构图、六条数据流向、表与 key 清单、一致性策略 | `docs/架构图.png`、`docs/架构与数据架构说明.md` |
 | D4 | Trae 过程证据：编辑/终端、源代码管理、仓库页、AI 对话 | 见 `docs/Trae过程证据说明.md`（需本人补自己的 Trae 截图） |
@@ -191,3 +208,12 @@ mv 项目一-Redis聊天室-chatroom 24大数据1班-2024xxxxxx-张三-chatroom
 - MySQL 连接按请求创建，未做连接池；50 人规模足够。Redis 使用连接池。
 - MySQL 停机期间只保证热消息可读、消息可继续发送；历史分页会返回 503，这是有意的降级。
 - 归档采用写后异步，存在约 1 秒的未落库窗口，报告中已量化。
+
+## 8. 版本迭代记录
+
+首次交付后按老师要求继续迭代两次，详细变更见 [CHANGELOG.md](CHANGELOG.md)：
+
+| 版本 | 内容 |
+| --- | --- |
+| v1.1.0 | 安全与健壮性：代理信任开关、请求体上限、安全响应头、Cookie Secure、`/healthz` 探活 |
+| v1.2.0 | 测试与交付文档：新增 `tests/` 单元测试、更新记录与版本说明 |
