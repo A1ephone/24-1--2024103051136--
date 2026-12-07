@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# 虚拟环境
+venv/
+.venv/
+env/
+
+# 环境变量与密钥
+.env
+*.pem
+
+# 日志与 Redis 持久化文件
+*.log
+*.rdb
+*.aof
+
+# 运行产物与导出数据
+docs/test-results/*.tmp
+*.sql.gz
+dumps/
